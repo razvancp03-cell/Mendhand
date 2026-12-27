@@ -65,6 +65,9 @@ namespace Mendhand
             // ---- pagini
             { "Acasă", "Home" }, { "Curățare", "Cleanup" }, { "Pornire", "Startup" }, { "Programe", "Programs" }, { "Disc", "Disk" },
             { "Drivere", "Drivers" }, { "Jocuri", "Gaming" }, { "Unelte", "Tools" }, { "Asistent AI", "AI assistant" }, { "Model AI", "AI model" },
+            { "Setări", "Settings" }, { "Raportează un răspuns", "Report an answer" },
+            { "Caută „", "Look for “" }, { "” în Setările Windows.", "” in Windows Settings." },
+            { ". Le găsești în Windows Update, la actualizări opționale. Dacă totul merge bine, nu ești obligat să le instalezi.", ". You can find them in Windows Update, under optional updates. If everything works well, you do not have to install them." },
             { "Rezolvă", "Fix" }, { "Dezinstalează", "Uninstall" }, { "Arată în dosar", "Show in folder" },
             { "Repornește ca administrator", "Restart as administrator" }, { "Despre și confidențialitate", "About and privacy" },
             { "Scanează", "Scan" }, { "din 100", "out of 100" }, { "Se scanează PC-ul", "Scanning your PC" },

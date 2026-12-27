@@ -26,6 +26,7 @@ namespace Mendhand
         public DateTime? Date { get; set; }
         public long Size { get; set; }
         public bool Selected { get; set; }
+        public string CheckVisibility { get { return Util.Packaged ? "Collapsed" : "Visible"; } }
         public bool NeedsEula;
         public object Com;
         public string Details

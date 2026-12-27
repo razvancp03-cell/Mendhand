@@ -152,7 +152,8 @@ namespace Mendhand
                 var list = await Task.Run(() => Drivers.Search());
                 ShowUpdates(list);
                 Text("DriverInfo").Text = list.Count == 0 ? L.T("Windows Update nu are drivere noi pentru PC-ul tău.")
-                    : L.T("Găsite: ") + list.Count + L.T(". Bifează doar ce îți trebuie: dacă totul merge bine, nu ești obligat să le instalezi.");
+                    : L.T("Găsite: ") + list.Count + (Util.Packaged ? L.T(". Le găsești în Windows Update, la actualizări opționale. Dacă totul merge bine, nu ești obligat să le instalezi.")
+                    : L.T(". Bifează doar ce îți trebuie: dacă totul merge bine, nu ești obligat să le instalezi."));
             }
             catch (COMException ex) { Text("DriverInfo").Text = L.T("Windows Update nu a răspuns (0x") + ex.ErrorCode.ToString("X8") + L.T("). Verifică internetul și încearcă din nou."); }
             finally { driverBusy = false; Btn("DriverSearch").IsEnabled = Btn("DriverInstall").IsEnabled = true; }
@@ -161,6 +162,7 @@ namespace Mendhand
         async Task InstallDriversAsync()
         {
             if (driverBusy) return;
+            if (Util.Packaged) { Open("ms-settings:windowsupdate-optionalupdates", ""); return; }
             var sel = (Lst("UpdateList").ItemsSource as List<DriverUpdate> ?? new List<DriverUpdate>()).Where(u => u.Selected).ToList();
             if (sel.Count == 0) { Info(L.T("Bifează întâi driverele pe care le vrei.")); return; }
             if (sel.Any(u => u.NeedsEula)) { Info(L.T("Unul dintre drivere are o licență pe care trebuie să o accepți tu. Debifează-l și instalează-l din Windows Update.")); return; }

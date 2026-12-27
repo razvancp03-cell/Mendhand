@@ -35,7 +35,24 @@ namespace Mendhand
         public const string Version = "0.1.0";
 
         // Setarile si jurnalul stau in profilul utilizatorului, deci programul merge si dintr-un dosar protejat.
-        public static string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mendhand");
+        // Varianta din Microsoft Store: Windows izoleaza scrierile in HKCU si AppData, iar repornirea ca administrator nu e permisa.
+        // De aceea pornirea automata, dezinstalarea si driverele trec prin Setarile Windows.
+        static readonly string PackageFamily = FindPackage();
+        public static bool Packaged = PackageFamily != null;
+        public const string IssuesUrl = "https://github.com/razvancp03-cell/Mendhand/issues/new";
+
+        public static string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            PackageFamily == null ? "Mendhand" : @"Packages\" + PackageFamily + @"\LocalState");
+
+        // Un program pornit de o aplicatie din Store ii mosteneste identitatea, deci conteaza doar pachetul in care sta chiar Mendhand.
+        static string FindPackage()
+        {
+            uint n = 1024, m = 256; var path = new System.Text.StringBuilder(1024); var family = new System.Text.StringBuilder(256);
+            if (GetCurrentPackagePath(ref n, path) != 0 || GetCurrentPackageFamilyName(ref m, family) != 0) return null;
+            return AppDomain.CurrentDomain.BaseDirectory.StartsWith(path.ToString().TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) ? family.ToString() : null;
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetCurrentPackagePath(ref uint n, System.Text.StringBuilder s);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetCurrentPackageFamilyName(ref uint n, System.Text.StringBuilder s);
 
         public static string DataFile(string name)
         {
@@ -320,7 +337,7 @@ namespace Mendhand
         public string ValueName;
         public string Scope { get { return Machine ? L.T("Toți utilizatorii") : L.T("Doar tu"); } }
         public string StateText { get { return Enabled ? L.T("Pornește cu Windows") : L.T("Dezactivat"); } }
-        public string ButtonText { get { return Enabled ? L.T("Dezactivează") : L.T("Activează"); } }
+        public string ButtonText { get { return Util.Packaged ? L.T("Setări") : Enabled ? L.T("Dezactivează") : L.T("Activează"); } }
     }
 
     public static class StartupManager

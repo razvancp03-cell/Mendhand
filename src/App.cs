@@ -39,7 +39,7 @@ namespace Mendhand
                 MessageBox.Show(L.T("A apărut o eroare: ") + e.Exception.Message, "Mendhand", MessageBoxButton.OK, MessageBoxImage.Error);
                 e.Handled = true;
             };
-            Util.MigrateData(AppDomain.CurrentDomain.BaseDirectory); Util.MigrateData(Util.OldDataDir);
+            if (!Util.Packaged) { Util.MigrateData(AppDomain.CurrentDomain.BaseDirectory); Util.MigrateData(Util.OldDataDir); }
             L.Init();
             app.Run(Open().Window);
         }
@@ -84,7 +84,19 @@ namespace Mendhand
 
             bool admin = Util.IsAdmin();
             Text("AdminText").Text = admin ? L.T("Rulează ca administrator") : L.T("Unele curățări și setări cer drepturi de administrator.");
-            Btn("AdminButton").Visibility = admin ? Visibility.Collapsed : Visibility.Visible;
+            Btn("AdminButton").Visibility = admin || Util.Packaged ? Visibility.Collapsed : Visibility.Visible;
+            if (Util.Packaged)
+            {
+                Text("AdminText").Visibility = Btn("StoreStartup").Visibility = Visibility.Collapsed;
+                Btn("DriverInstall").Content = L.T("Deschide Windows Update");
+                // Pornirea se schimba in Setari, deci lista se reciteste cand revii in program.
+                Window.Activated += async (s, e) =>
+                {
+                    if (Scan == null || pages["pornire"].Visibility != Visibility.Visible) return;
+                    Scan.Startup = await Task.Run(() => StartupManager.List());
+                    Lst("StartList").ItemsSource = Scan.Startup;
+                };
+            }
             Btn("AdminButton").Click += (s, e) => RestartAsAdmin();
 
             Btn("ScanButton").Click += async (s, e) => await ScanAsync();
@@ -103,6 +115,7 @@ namespace Mendhand
 
             Btn("SendButton").Click += async (s, e) => await AskAsync();
             Get<TextBox>("AskBox").KeyDown += async (s, e) => { if (e.Key == Key.Enter) await AskAsync(); };
+            Btn("AiReport").Click += (s, e) => Open(Util.IssuesUrl, "");
             Btn("AiRefresh").Click += async (s, e) => await RefreshAiAsync();
             Btn("AiSetup").Click += async (s, e) => await SetupAiAsync();
             AddBubble(L.T("Întreabă-mă, de exemplu: „De ce merge greu PC-ul?”, „Ce pot dezactiva la pornire?” sau „Cum fac loc pe disc?”"), false, null);
@@ -254,6 +267,7 @@ namespace Mendhand
 
         void ToggleStartup(StartupEntry e)
         {
+            if (Util.Packaged) { Open("ms-settings:startupapps", ""); Status(L.T("Caută „") + e.Name + L.T("” în Setările Windows.")); return; }
             if (e.Machine && !Util.IsAdmin()) { Info(L.T("„") + e.Name + L.T("” pornește pentru toți utilizatorii. Apasă întâi „Repornește ca administrator”, în stânga jos.")); return; }
             try { StartupManager.SetEnabled(e, !e.Enabled); }
             catch (UnauthorizedAccessException) { Info(L.T("Windows nu permite modificarea acestei intrări.")); return; }
@@ -276,6 +290,7 @@ namespace Mendhand
 
         void UninstallProgram(InstalledProgram p)
         {
+            if (Util.Packaged) { Open("ms-settings:appsfeatures", ""); Status(L.T("Caută „") + p.Name + L.T("” în Setările Windows.")); return; }
             if (!Confirm(L.T("Pornesc dezinstalarea pentru „") + p.Name + "”?")) return;
             try { Programs.Uninstall(p); Status(L.T("Am deschis dezinstalarea pentru ") + p.Name + "."); }
             catch (Win32Exception ex) { Status(ex.NativeErrorCode == 1223 ? L.T("Ai anulat.") : L.T("Nu am putut porni dezinstalarea: ") + ex.Message); }
@@ -310,6 +325,7 @@ namespace Mendhand
             bool ready = models != null && models.Count > 0;
             if (ready) box.SelectedItem = models.Contains(current) ? current : models.Contains(Assistant.RecommendedModel) ? Assistant.RecommendedModel : models[0];
             box.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+            Btn("AiReport").Visibility = box.Visibility;
             Btn("AiSetup").Visibility = Btn("AiRefresh").Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
             Btn("AiSetup").Content = models == null ? L.T("Instalează Ollama") : L.T("Descarcă modelul ") + Assistant.RecommendedModel;
             Text("AiStatus").Text = ready ? L.T("Despre starea PC-ului răspund cu date verificate, iar la restul cu modelul AI, care poate greși. Totul rămâne pe PC-ul tău.")
@@ -322,7 +338,8 @@ namespace Mendhand
             if (aiBusy) return;
             if (!ollamaRunning)
             {
-                if (Confirm(L.T("Deschid o fereastră care instalează Ollama prin winget, de la Microsoft. Descărcarea este mare.\n\nDupă instalare, apasă „Verifică din nou”. Continui?")))
+                if (Util.Packaged) Open("https://ollama.com/download/windows", "");
+                else if (Confirm(L.T("Deschid o fereastră care instalează Ollama prin winget, de la Microsoft. Descărcarea este mare.\n\nDupă instalare, apasă „Verifică din nou”. Continui?")))
                     Open(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/k winget install -e --id Ollama.Ollama");
                 return;
             }

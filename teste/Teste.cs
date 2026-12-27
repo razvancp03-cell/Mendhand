@@ -33,7 +33,7 @@ namespace Mendhand
                 var w = new Window { Title = "Proba Mendhand", Width = 200, Height = 100, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -3000 };
                 new Application().Run(w); return 0;
             }
-            Util.DataDir = Path.Combine(args[0], "date-" + args[2]); // niciodata setarile reale
+            if (args[2] != "pachet") Util.DataDir = Path.Combine(args[0], "date-" + args[2]); // niciodata setarile reale
             L.Lang = args.Length > 3 ? args[3] : "ro";
             if (args[2] == "model") RealAiTest();
             else if (args[2] == "limba") LangTest(args[0]);
@@ -42,6 +42,14 @@ namespace Mendhand
                 string box = Path.Combine(args[0], "proba-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(box);
                 CleanerTest(box); LogicTest(); AiTest(); RealScan(); GameTest(box); DataTest(box);
+            }
+            else if (args[2] == "pachet") PackageTest(args[0]);
+            else if (args[2] == "magazin")
+            {
+                Check(!Util.Packaged, "varianta .exe nu se crede din magazin"); Util.Packaged = true;
+                Check(new StartupEntry { Enabled = true }.ButtonText == L.T("Setări") && new DriverUpdate().CheckVisibility == "Collapsed", "pornirea si driverele trec prin Setari");
+                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+                Screens(Scanner.Run(t => { }, CancellationToken.None), args[1], new[] { "acasa", "pornire", "drivere", "asistent" });
             }
             else if (args[2] == "drivere")
             {
@@ -55,6 +63,25 @@ namespace Mendhand
             }
             Console.WriteLine(failed == 0 ? "TOATE TESTELE AU TRECUT" : failed + " TESTE ESUATE");
             return failed == 0 ? 0 : 1;
+        }
+
+        // Ruleaza din pachetul instalat. Dosarul de proba din Temp este facut dinainte, in afara pachetului.
+        static void PackageTest(string dir)
+        {
+            using (var log = new StreamWriter(Path.Combine(dir, "pachet.txt")) { AutoFlush = true })
+            {
+                Console.SetOut(log);
+                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), probe = Path.Combine(local, @"Temp\mendhand-proba");
+                Check(Util.Packaged, "programul stie ca ruleaza din pachet");
+                Check(File.Exists(Path.Combine(probe, "vechi.tmp")), "fisierul de proba exista");
+                var res = new CleanResult(); Cleaner.CleanRoot(probe, 2, res, CancellationToken.None);
+                Check(res.Deleted == 1 && !File.Exists(Path.Combine(probe, "vechi.tmp")) && File.Exists(Path.Combine(probe, "nou.tmp")), "curatarea sterge doar fisierul vechi");
+                Microsoft.Win32.Registry.SetValue(@"HKEY_CURRENT_USER\Software\MendhandProba", "x", 1);
+                var r = Scanner.Run(t => { }, CancellationToken.None);
+                Check(r.Startup.Count > 0 && r.Disks.Count > 0 && r.AntivirusOn.HasValue && r.FirewallOn.HasValue && r.DiskHealth.Count > 0 && r.Crashes.HasValue, "scanarea completa merge din pachet");
+                Check(Programs.List().Count > 5 && Drivers.Installed().Count > 0 && PowerPlan.Get() != Guid.Empty, "programele, driverele si planul de alimentare pot fi citite");
+                Console.WriteLine("GATA " + failed);
+            }
         }
 
         static string Make(string path, int daysOld)
